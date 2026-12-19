@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -82,10 +83,10 @@ function BarChart({ title, labels, series, values, unit }: { title: string; labe
   return (
     <div>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} className="h-auto w-full">
-        {[0, 0.5, 1].map(t => <g key={t}><line x1={L} x2={W - R} y1={y(top * t)} y2={y(top * t)} stroke="#e2e8f0" /><text x={L - 6} y={y(top * t) + 4} textAnchor="end" fontSize="11" fill="#64748b">{chartNumber(top * t)}</text></g>)}
+        {[0, 0.5, 1].map(t => <g key={t}><line x1={L} x2={W - R} y1={y(top * t)} y2={y(top * t)} stroke="#d4dfdb" /><text x={L - 6} y={y(top * t) + 4} textAnchor="end" fontSize="11" fill="#66776f">{chartNumber(top * t)}</text></g>)}
         {labels.map((label, i) => <g key={label + i}>
           {series.map((sr, k) => { const v = values[k][i] || 0; const x = L + group * i + (group - bw * series.length) / 2 + bw * k; return <rect key={sr.name} x={x} y={y(v)} width={bw} height={Math.max(0, H - B - y(v))} rx="2" fill={sr.color}><title>{`${label} · ${sr.name}: ${chartNumber(v)} ${unit}`}</title></rect>; })}
-          {i % step === 0 && <text x={L + group * i + group / 2} y={H - 10} textAnchor="middle" fontSize="11" fill="#64748b">{label}</text>}
+          {i % step === 0 && <text x={L + group * i + group / 2} y={H - 10} textAnchor="middle" fontSize="11" fill="#66776f">{label}</text>}
         </g>)}
       </svg>
       {series.length > 1 && <div className="mt-2 flex flex-wrap gap-4 text-xs text-slate-600">{series.map(sr => <span key={sr.name} className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm" style={{ background: sr.color }} />{sr.name}</span>)}</div>}
@@ -111,7 +112,7 @@ function normalizePhone(raw: string) {
 
 function AuthShell({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100 p-4 text-slate-900">
+    <main className="agripro-theme flex min-h-screen items-center justify-center bg-slate-100 p-4 text-slate-900">
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-sm">
         <h1 className="text-2xl font-bold text-green-700">Becoming a Farmer</h1>
         <p className="text-sm text-slate-500">Dairy Management</p>
@@ -480,7 +481,6 @@ export default function DairyManagement() {
   const milkingCows = activeCows.filter(c => !isCowDryOnDate(c.id, productionDate));
   const dueSoon = breedingRecords.filter(r => r.eventType === "Pregnancy Diagnosis" && r.result === "Pregnant" && r.expectedCalvingDate && !breedingRecords.some(x => x.cowId === r.cowId && x.eventType === "Calving" && x.date >= r.date)).filter(r => { const days = Math.ceil((new Date(`${r.expectedCalvingDate}T12:00:00`).getTime() - new Date(`${today}T12:00:00`).getTime()) / 86400000); return days >= 0 && days <= 60; });
   const stageCounts = stages.map(stage => [stage, activeAnimals.filter(a => a.category === stage).length] as const);
-  const nonProducing = activeAnimals.filter(a => a.category !== "Cow" && a.category !== "In-calf Cow" || isCowDryOnDate(a.id, today));
 
   const vwpDays = Math.max(0, Number(bcalc.vwp) || 60);
   const targetInterval = Math.max(GESTATION + 20, Number(bcalc.interval) || 365);
@@ -600,11 +600,6 @@ export default function DairyManagement() {
   const chartDayLabels = chartDays.map(d => `${d.slice(8)}/${d.slice(5, 7)}`);
   const sumL = (r: ProductionRecord) => r.sessions.reduce((t, x) => t + x.litres, 0);
   const milkByDay = chartDays.map(d => records.filter(r => r.date === d).reduce((t, r) => t + sumL(r), 0));
-  const feedByDay = chartDays.map(d => feedingRecords.filter(r => r.date === d).reduce((t, r) => t + r.cost, 0));
-  const chartMonths = today ? Array.from({ length: 6 }, (_, i) => { const [yy, mm] = today.split("-").map(Number); const d = new Date(yy, mm - 1 - (5 - i), 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }) : [];
-  const chartMonthLabels = chartMonths.map(k => new Date(`${k}-01T12:00:00`).toLocaleDateString("en-GB", { month: "short", year: "2-digit" }));
-  const monthTotal = (type: "Income" | "Expense", k: string) => financialRecords.filter(r => r.type === type && r.date.startsWith(k)).reduce((t, r) => t + r.amount, 0);
-  const incomeByMonth = chartMonths.map(k => monthTotal("Income", k)); const expenseByMonth = chartMonths.map(k => monthTotal("Expense", k));
 
   function saveAnimal(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -1037,80 +1032,211 @@ export default function DairyManagement() {
   }
   const inputLabel = (label: string, child: ReactNode) => <label className="text-sm font-medium">{label}{child}</label>;
   const stat = (label: string, value: string | number) => <div className={card}><p className="text-sm text-slate-500">{label}</p><h3 className="mt-2 text-2xl font-bold">{value}</h3></div>;
+  const moduleIcons: Record<string, string> = {
+    Overview: "⌂",
+    "Herd Management": "◉",
+    "Milk Production": "◒",
+    "Feed Management": "≋",
+    "Financial Management": "K",
+    "Breeding & Calving": "✳",
+    "Animal Health": "+",
+    "Farmer's Desk": "✦",
+    Reports: "▤",
+  };
+  const moduleNav = (variant: "sidebar" | "mobile") => {
+    const sidebar = variant === "sidebar";
+    return (
+      <nav aria-label="Dairy farm modules" className={sidebar ? "mt-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto" : "no-scrollbar flex gap-1.5 overflow-x-auto px-3 py-2 min-[420px]:hidden"}>
+        {modules.map(m => {
+          const isActive = active === m;
+          const tone = isActive
+            ? sidebar ? "bg-green-100 text-green-900" : "bg-green-600 text-white"
+            : sidebar ? "text-slate-700 hover:bg-slate-100" : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100";
+          const row = sidebar
+            ? "flex min-w-0 items-center gap-1.5 rounded-lg px-1.5 py-2 text-left text-[10px] font-medium sm:gap-2 sm:px-2.5 sm:text-xs"
+            : "flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium";
+          const icon = <span aria-hidden="true" className="w-4 shrink-0 text-center text-sm">{moduleIcons[m]}</span>;
+          if (!menuItems(m).length) {
+            return (
+              <button key={m} type="button" aria-current={isActive ? "page" : undefined} onClick={() => { setActive(m); setMenu(null); }} className={`${row} ${sidebar ? "w-full" : ""} ${tone}`}>
+                {icon}<span className="truncate">{m}</span>
+              </button>
+            );
+          }
+          return (
+            <div key={m} className={`flex shrink-0 items-center rounded-lg ${sidebar ? "w-full" : ""} ${tone}`}>
+              <button type="button" aria-current={isActive ? "page" : undefined} onClick={() => { setActive(m); setMenu(null); }} className={`${row} min-w-0 flex-1`}>
+                {icon}<span className="truncate">{m}</span>
+              </button>
+              <button
+                type="button"
+                data-nav-menu
+                aria-haspopup="menu"
+                aria-expanded={menu?.m === m}
+                aria-label={`${m} sections`}
+                onClick={e => {
+                  const rect = e.currentTarget.parentElement!.getBoundingClientRect();
+                  setMenu(menu?.m === m ? null : { m, left: rect.left, top: rect.bottom + 4 });
+                }}
+                className={sidebar ? "shrink-0 px-1.5 py-2 text-[10px]" : "shrink-0 rounded-r-lg px-2 py-2 text-xs"}
+              >
+                ▾
+              </button>
+            </div>
+          );
+        })}
+      </nav>
+    );
+  };
 
   // Keep server HTML and the browser's first render identical. Farm data and
   // today's date are loaded in useEffect, then the full dashboard is rendered.
   if (!loaded) {
-    return <main className="flex min-h-screen items-center justify-center bg-slate-100 text-slate-700"><p className="rounded-xl bg-white px-6 py-4 shadow-sm">Loading your farm records...</p></main>;
+    return <main className="agripro-theme flex min-h-screen items-center justify-center bg-slate-100 text-slate-700"><p className="rounded-xl bg-white px-6 py-4 shadow-sm">Loading your farm records...</p></main>;
   }
-  if (supabase && !authChecked) return <main className="flex min-h-screen items-center justify-center bg-slate-100 text-slate-700"><p className="rounded-xl bg-white px-6 py-4 shadow-sm">Checking your account...</p></main>;
+  if (supabase && !authChecked) return <main className="agripro-theme flex min-h-screen items-center justify-center bg-slate-100 text-slate-700"><p className="rounded-xl bg-white px-6 py-4 shadow-sm">Checking your account...</p></main>;
   if (supabase && recovering) return <NewPasswordScreen onDone={() => setRecovering(false)} />;
   if (supabase && !session) return <AuthScreen />;
-  if (supabase && session && !cloudReady) return <main className="flex min-h-screen items-center justify-center bg-slate-100 text-slate-700"><div className="rounded-xl bg-white px-6 py-4 text-center shadow-sm"><p>{syncStatus === "error" ? "We could not reach your cloud records." : "Loading your farm records from the cloud..."}</p>{syncStatus === "error" && <div className="mt-3 flex justify-center gap-2"><button className={primary} onClick={() => window.location.reload()}>Try again</button><button className={secondary} onClick={signOutAndClear}>Sign out</button></div>}</div></main>;
+  if (supabase && session && !cloudReady) return <main className="agripro-theme flex min-h-screen items-center justify-center bg-slate-100 text-slate-700"><div className="rounded-xl bg-white px-6 py-4 text-center shadow-sm"><p>{syncStatus === "error" ? "We could not reach your cloud records." : "Loading your farm records from the cloud..."}</p>{syncStatus === "error" && <div className="mt-3 flex justify-center gap-2"><button className={primary} onClick={() => window.location.reload()}>Try again</button><button className={secondary} onClick={signOutAndClear}>Sign out</button></div>}</div></main>;
 
-  return <main className="min-h-screen bg-slate-100 text-slate-900"><div className="min-h-screen">
-    <header className="relative overflow-hidden bg-slate-950 text-white shadow-lg" style={{ backgroundImage: "linear-gradient(90deg, rgba(2,6,23,0.92) 0%, rgba(2,6,23,0.6) 50%, rgba(2,6,23,0.3) 100%), url('/logo.jpg')", backgroundSize: "cover", backgroundPosition: "center 32%" }}>
-      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4 px-5 py-10">
-        <div><h1 className="text-3xl font-bold text-green-400 drop-shadow-lg">Becoming a Farmer</h1><p className="mt-1 text-sm text-slate-300">Dairy Management</p></div>
-        <div className="text-right"><p className="text-sm text-slate-200">Manage your dairy farm efficiently.</p>{supabase && session && <div className="mt-2 flex flex-wrap items-center justify-end gap-2 text-xs text-slate-200">{syncStatus === "error" ? <button className="rounded bg-amber-500/30 px-2 py-1 hover:bg-amber-500/50" onClick={() => setSyncTick(t => t + 1)}>⚠ Not saved to cloud. Tap to retry</button> : <span className="rounded bg-white/10 px-2 py-1">{syncStatus === "saving" ? "Saving..." : "☁ Saved to cloud"}</span>}<span>{session.user.email || session.user.phone}</span><button className="rounded bg-white/10 px-2 py-1 hover:bg-white/20" onClick={signOutAndClear}>Sign out</button></div>}</div>
-      </div>
-      <div className="bg-slate-950/70 backdrop-blur"><nav className="mx-auto flex max-w-[1600px] gap-2 overflow-x-auto px-5 py-3">{modules.map(m => { const label = `${({ Overview: "📊", "Farmer's Desk": "🧭", "Herd Management": "🐮", "Milk Production": "🥛", "Feed Management": "🌾", "Financial Management": "💰", "Breeding & Calving": "🐄", "Animal Health": "🩺", Reports: "📄" } as Record<string, string>)[m]} ${m}`; const isActive = active === m; const tone = isActive ? "bg-green-600 text-white" : "text-slate-300 hover:bg-slate-800"; if (!menuItems(m).length) return <button key={m} onClick={() => { setActive(m); setMenu(null); }} className={`shrink-0 rounded-lg px-4 py-3 text-sm font-medium transition ${tone}`}>{label}</button>; return <div key={m} className={`flex shrink-0 items-center rounded-lg transition ${tone}`}><button onClick={() => { setActive(m); setMenu(null); }} className="rounded-l-lg py-3 pl-4 pr-2 text-sm font-medium">{label}</button><button data-nav-menu aria-haspopup="menu" aria-expanded={menu?.m === m} aria-label={`${m} sections`} onClick={e => { const r = e.currentTarget.parentElement!.getBoundingClientRect(); setMenu(menu?.m === m ? null : { m, left: r.left, top: r.bottom + 4 }); }} className="rounded-r-lg py-3 pl-1 pr-3 text-xs">▾</button></div>; })}</nav></div>
-      {menu && <div data-nav-menu role="menu" style={{ position: "fixed", left: Math.max(8, Math.min(menu.left, window.innerWidth - 232)), top: menu.top }} className="z-50 w-56 rounded-xl bg-white p-2 shadow-xl">{menuItems(menu.m).map(item => <button key={item} role="menuitem" onClick={() => pickMenuItem(menu.m, item)} className={`block w-full rounded-lg px-3 py-2 text-left text-sm ${active === menu.m && menuCurrent(menu.m) === item ? "bg-green-100 font-medium text-green-900" : "text-slate-700 hover:bg-slate-100"}`}>{item}</button>)}</div>}
-    </header>
-    <section className="mx-auto w-full min-w-0 max-w-[1600px] p-4 md:p-6"><header className="mb-4"><p className="text-sm text-slate-500">Becoming a Farmer / Dairy Farm</p><h2 className="mt-2 text-3xl font-bold">{active}</h2><p className="mt-1 text-slate-500">Manage your dairy farm efficiently.</p></header>
+  return (
+    <main className="agripro-theme min-h-screen bg-slate-100 text-slate-900">
+      <div className="mx-auto flex min-h-screen w-full max-w-[1600px]">
+        <aside className="sticky top-0 hidden h-screen w-28 shrink-0 flex-col border-r border-slate-200 bg-white px-1.5 py-3 min-[420px]:flex sm:w-36 sm:px-2.5 md:w-44">
+          <div className="flex items-center gap-2 border-b border-slate-200 px-1 pb-3 sm:gap-3 sm:px-2 sm:pb-4">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-green-700 text-xs font-bold text-white sm:h-10 sm:w-10 sm:rounded-xl sm:text-sm">AP</span>
+            <div>
+              <p className="text-xs font-bold text-slate-950 sm:text-sm">AgriPro</p>
+              <p className="hidden text-[10px] text-slate-500 sm:block">Dairy management</p>
+            </div>
+          </div>
+          {moduleNav("sidebar")}
+          <div className="mt-3 border-t border-slate-200 pt-2">
+            {supabase && session ? (
+              <>
+                {syncStatus === "error"
+                  ? <button className="w-full rounded-lg bg-amber-50 px-2 py-1.5 text-left text-[10px] text-amber-800 hover:bg-amber-100 sm:text-xs" onClick={() => setSyncTick(t => t + 1)}>Cloud sync issue · retry</button>
+                  : <p className="truncate px-2 py-1 text-[10px] text-slate-500 sm:text-xs">{syncStatus === "saving" ? "Saving records..." : "Saved to cloud"}</p>}
+                <p className="truncate px-2 py-1 text-[10px] font-medium text-slate-700 sm:text-xs">{session.user.email || session.user.phone}</p>
+                <button className="w-full rounded-lg px-2 py-1 text-left text-[10px] text-slate-600 hover:bg-slate-100 sm:text-xs" onClick={signOutAndClear}>Sign out</button>
+              </>
+            ) : <p className="px-2 py-1 text-[10px] text-slate-500 sm:text-xs">Saved on this device</p>}
+            <Link href="/" className="mt-1 block rounded-lg px-2 py-1.5 text-[10px] text-slate-600 hover:bg-slate-100 sm:text-xs">Back to home</Link>
+          </div>
+        </aside>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2.5 sm:px-5">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-slate-950">{active === "Overview" ? "Good morning, farmer." : "Dairy farm workspace"}</p>
+              <h1 className="truncate text-base font-bold">{active === "Overview" ? "Your dairy operation" : active}</h1>
+              {active === "Overview" && <p className="text-[11px] text-slate-500">Farm overview · {today ? formatDate(today) : "Today"}</p>}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="hidden rounded-lg border border-slate-200 px-2.5 py-2 text-xs text-slate-600 sm:inline">{today ? formatDate(today) : "Today"}</span>
+              <button type="button" onClick={() => { setActive("Milk Production"); setSubTab(prev => ({ ...prev, "Milk Production": "Record Milk" })); setProductionDate(today); setMenu(null); }} className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:px-3 sm:text-sm">
+                + Record milk
+              </button>
+              <button
+                type="button"
+                aria-label={`Open farm notifications, ${deskAlerts.length} alerts`}
+                onClick={() => { setActive("Farmer's Desk"); setSubTab(prev => ({ ...prev, "Farmer's Desk": "Notifications" })); setMenu(null); }}
+                className="relative rounded-lg border border-slate-200 bg-white p-2 text-slate-700 transition hover:bg-slate-50"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+                </svg>
+                {deskAlerts.length > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-green-700 px-1 text-[9px] font-bold text-white">{deskAlerts.length > 9 ? "9+" : deskAlerts.length}</span>}
+              </button>
+            </div>
+          </header>
+          {moduleNav("mobile")}
+          {menu && <div data-nav-menu role="menu" style={{ position: "fixed", left: Math.max(8, Math.min(menu.left, window.innerWidth - 232)), top: menu.top }} className="z-50 w-56 rounded-xl bg-white p-2 shadow-xl">{menuItems(menu.m).map(item => <button key={item} role="menuitem" onClick={() => pickMenuItem(menu.m, item)} className={`block w-full rounded-lg px-3 py-2 text-left text-sm ${active === menu.m && menuCurrent(menu.m) === item ? "bg-green-100 font-medium text-green-900" : "text-slate-700 hover:bg-slate-100"}`}>{item}</button>)}</div>}
+
+          <section className="min-w-0 flex-1 p-3 sm:p-4">
+            {active !== "Overview" && <header className="mb-4"><p className="text-sm text-slate-500">Becoming a Farmer / Dairy Farm</p><h2 className="mt-1 text-2xl font-bold">{active}</h2><p className="mt-1 text-sm text-slate-500">Manage your dairy farm efficiently.</p></header>}
 
     {active === "Overview" && (
       <>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
-          {stat("Total Herd", animals.length)}
-          {stat("Active Animals", activeAnimals.length)}
-          {stat("Milking Cows", milkingCows.length)}
-          {stat("Milk Today", `${dailyActual.toFixed(1)} L`)}
-          {stat("Calves", stageCounts.find(x => x[0] === "Calf")?.[1] || 0)}
-          {stat("Heifers", stageCounts.find(x => x[0] === "Heifer")?.[1] || 0)}
-          {stat("Dry Cows", dryCows.length)}
-          {stat("Non-producing Animals", nonProducing.length)}
+        <div aria-label="Farm status" className="mb-2 grid grid-cols-2 gap-2 lg:grid-cols-3">
+          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+            <p className="text-xs font-semibold text-slate-800">Feed inventory</p>
+            <p className="text-[11px] text-slate-500">{!feedItems.length ? "No feed items recorded" : lowStockItems.length ? `${lowStockItems.length} item(s) need restocking` : "No low-stock items"}</p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+            <p className="text-xs font-semibold text-slate-800">Animal health</p>
+            <p className="text-[11px] text-slate-500">{healthDue.length ? `${healthDue.length} follow-up(s) scheduled` : "No follow-ups scheduled"}</p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+            <p className="text-xs font-semibold text-slate-800">Calving schedule</p>
+            <p className="text-[11px] text-slate-500">{dueSoon.length ? `${dueSoon.length} expected within 60 days` : "No calvings due in 60 days"}</p>
+          </div>
         </div>
-<div className="mt-4 grid items-start gap-4 xl:grid-cols-3">
-          <div className={card}><h3 className="font-bold">Milk per day, last 14 days</h3><p className="mb-3 text-xs text-slate-500">Total {milkByDay.reduce((t, x) => t + x, 0).toFixed(1)} L · average {(milkByDay.reduce((t, x) => t + x, 0) / 14).toFixed(1)} L a day</p><BarChart title="Milk per day, last 14 days" labels={chartDayLabels} series={[{ name: "Milk", color: "#16a34a" }]} values={[milkByDay]} unit="L" /></div>
-          <div className={card}><h3 className="font-bold">Feed cost per day, last 14 days</h3><p className="mb-3 text-xs text-slate-500">Total {money(feedByDay.reduce((t, x) => t + x, 0))} (KSh)</p><BarChart title="Feed cost per day, last 14 days" labels={chartDayLabels} series={[{ name: "Feed cost", color: "#d97706" }]} values={[feedByDay]} unit="KSh" /></div>
-          <div className={card}><h3 className="font-bold">Income and expenses, last 6 months</h3><p className="mb-3 text-xs text-slate-500">From the Financial Management records (KSh)</p><BarChart title="Income and expenses, last 6 months" labels={chartMonthLabels} series={[{ name: "Income", color: "#16a34a" }, { name: "Expenses", color: "#dc2626" }]} values={[incomeByMonth, expenseByMonth]} unit="KSh" /></div>
+        <div className="mb-2 grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <article className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm"><p className="text-xs text-slate-500">Active herd</p><p className="mt-1 text-xl font-bold">{activeAnimals.length}</p><p className="text-[10px] text-slate-500">animals on farm</p></article>
+          <article className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm"><p className="text-xs text-slate-500">Milking cows</p><p className="mt-1 text-xl font-bold">{milkingCows.length}</p><p className="text-[10px] text-slate-500">currently eligible to milk</p></article>
+          <article className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm"><p className="text-xs text-slate-500">Milk today</p><p className="mt-1 text-xl font-bold">{dailyActual.toFixed(1)} L</p><p className="text-[10px] text-slate-500">Target {dailyTarget.toFixed(1)} L</p></article>
+          <article className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm"><p className="text-xs text-slate-500">Net this month</p><p className={`mt-1 text-lg font-bold ${deskMonthProfit >= 0 ? "text-green-700" : "text-red-600"}`}>{money(deskMonthProfit)}</p><p className="text-[10px] text-slate-500">recorded income less costs</p></article>
         </div>
-        <div className="mt-4 grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4"><div className="contents">
-          <Drop title={"Herd by Life Stage"} defaultOpen>
-            
-            <div className="mt-4 space-y-3">
-              {stageCounts.map(([stage, count]) => (
-                <div key={stage} className="flex justify-between border-b pb-2">
-                  <span>{stage}</span><strong>{count}</strong>
+
+        <div className="mb-2 grid items-stretch gap-2 lg:grid-cols-[1.65fr_1fr]">
+          <article className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="font-bold">Milk production</h3>
+              <span className="text-xs text-slate-500">Last 14 days · {milkByDay.reduce((t, x) => t + x, 0).toFixed(1)} L total</span>
+            </div>
+            <BarChart title="Milk production, last 14 days" labels={chartDayLabels} series={[{ name: "Milk", color: "#4f8172" }]} values={[milkByDay]} unit="L" />
+          </article>
+          <article className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+            <div className="mb-2 flex items-baseline justify-between gap-2">
+              <h3 className="font-bold">Farm activity</h3>
+              <span className="text-xs text-slate-500">{deskAlerts.length} alerts</span>
+            </div>
+            {deskAlerts.length ? (
+              <ul className="divide-y divide-slate-100">
+                {deskAlerts.slice(0, 4).map((alert, index) => (
+                  <li key={`${alert.title}-${index}`} className="flex items-start gap-2 py-2">
+                    <span aria-hidden="true" className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${alert.level === "warning" ? "bg-amber-600" : "bg-green-700"}`} />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-slate-800">{alert.title}</p>
+                      <p className="truncate text-[10px] text-slate-500">{alert.source}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="py-4 text-sm text-slate-500">No outstanding follow-ups from the records entered so far.</p>}
+            <button type="button" onClick={() => { setActive("Farmer's Desk"); setSubTab(prev => ({ ...prev, "Farmer's Desk": "Alerts & Actions" })); }} className="mt-2 text-xs font-semibold text-green-800 hover:underline">View all activity</button>
+          </article>
+        </div>
+
+        <div className="grid items-start gap-2 md:grid-cols-3">
+          <article className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+            <h3 className="font-bold">Herd by life stage</h3>
+            <div className="mt-2 space-y-1">
+              {stageCounts.filter(([stage]) => ["Calf", "Heifer", "Cow"].includes(stage)).map(([stage, count]) => (
+                <div key={stage} className="flex justify-between border-b border-slate-100 py-1 text-xs">
+                  <span className="text-slate-600">{stage}</span><strong>{count}</strong>
                 </div>
               ))}
-              <div className="flex justify-between pt-1"><span>In dry period</span><strong>{dryCows.length}</strong></div>
             </div>
-          </Drop>
-          <Drop title={"Today's Production"} defaultOpen>
-            
-            <p className="mt-4 text-sm text-slate-500">Target</p>
-            <p className="text-2xl font-bold">{dailyTarget.toFixed(1)} L</p>
-            <p className="mt-3 text-sm text-slate-500">Actual</p>
-            <p className="text-2xl font-bold text-green-700">{dailyActual.toFixed(1)} L</p>
-            <p className="mt-3 text-sm">Achievement: {achievement.toFixed(1)}%</p>
-            <p className="mt-3 text-sm text-slate-500">{dueSoon.length} expected calvings within 60 days · {lowStockItems.length} low-stock feed items.</p>
-          </Drop>
-        </div><Drop title={"Animals requiring maintenance"} defaultOpen>
-          
-          <p className="mt-1 text-sm text-slate-500">Calves, heifers, bulls and dry cows are part of the herd even when they do not generate milk income. Record their feeding and health costs to include them in farm expenses.</p>
-          <p className="mt-3 font-semibold">{nonProducing.length} active non-producing animals</p>
-        </Drop><Drop title={"Upcoming Calvings"} defaultOpen>
-          
-          {dueSoon.length > 0 ? (
-            dueSoon.map(record => (
-              <p key={record.id} className="border-b py-2 text-sm">{animalName(record.cowId)} — {formatDate(record.expectedCalvingDate || "")}</p>
-            ))
-          ) : (
-            <p className="text-sm text-slate-500">No expected calvings within the next 60 days.</p>
-          )}
-        </Drop></div>
+            <button type="button" onClick={() => setActive("Herd Management")} className="mt-2 text-[10px] font-semibold text-green-800 hover:underline">Open herd register</button>
+          </article>
+          <article className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+            <h3 className="font-bold">Feed inventory</h3>
+            <p className="mt-2 text-xs text-slate-600">{feedItems.length} feed items · stock value {money(totalFeedValue)}</p>
+            <p className={`mt-1 text-xs font-semibold ${lowStockItems.length ? "text-amber-800" : "text-green-800"}`}>{lowStockItems.length ? `${lowStockItems.length} item(s) below minimum stock` : "No low-stock items"}</p>
+            <button type="button" onClick={() => setActive("Feed Management")} className="mt-2 text-[10px] font-semibold text-green-800 hover:underline">Open feed management</button>
+          </article>
+          <article className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+            <h3 className="font-bold">Monthly finances</h3>
+            <div className="mt-2 space-y-1 text-xs">
+              <p className="flex justify-between gap-2"><span className="text-slate-600">Income</span><strong>{money(deskMonthIncome)}</strong></p>
+              <p className="flex justify-between gap-2"><span className="text-slate-600">Costs</span><strong>{money(deskMonthExpenses)}</strong></p>
+              <p className="flex justify-between gap-2 border-t border-slate-100 pt-1"><span className="text-slate-600">Net</span><strong>{money(deskMonthProfit)}</strong></p>
+            </div>
+            <button type="button" onClick={() => setActive("Financial Management")} className="mt-2 text-[10px] font-semibold text-green-800 hover:underline">Open finances</button>
+          </article>
+        </div>
       </>
     )}
 
@@ -1313,5 +1439,9 @@ export default function DairyManagement() {
       </div>
     </>}
 
-    </section></div></main>;
+          </section>
+        </div>
+      </div>
+    </main>
+  );
 }

@@ -24,3 +24,351 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.agribuild-theme {
+  color: #35402e;
+}
+
+.agribuild-theme [class~="bg-white"] {
+  background-color: #faf9ef;
+}
+
+.agribuild-theme [class~="bg-slate-50"] {
+  background-color: #f2f2e8;
+}
+
+.agribuild-theme [class~="bg-green-50"] {
+  background-color: #eef0e1;
+}
+
+.agribuild-theme [class~="bg-green-100"] {
+  background-color: #e5e9d2;
+}
+
+.agribuild-theme [class~="bg-green-800"] {
+  background-color: #68764e;
+}
+
+.agribuild-theme [class~="bg-green-900"] {
+  background-color: #566743;
+}
+
+.agribuild-theme [class~="hover:bg-green-900"]:hover {
+  background-color: #5d6e47;
+}
+
+.agribuild-theme [class~="hover:bg-green-100"]:hover {
+  background-color: #e5e9d2;
+}
+
+.agribuild-theme [class~="hover:bg-green-50"]:hover {
+  background-color: #eef0e1;
+}
+
+.agribuild-theme [class~="bg-blue-100"] {
+  background-color: #e4e9e3;
+}
+
+.agribuild-theme [class~="bg-amber-50"] {
+  background-color: #f1eddf;
+}
+
+.agribuild-theme [class~="bg-red-50"] {
+  background-color: #f2e8e3;
+}
+
+.agribuild-theme [class~="border-slate-100"],
+.agribuild-theme [class~="border-slate-200"],
+.agribuild-theme [class~="border-slate-300"] {
+  border-color: #d9decb;
+}
+
+.agribuild-theme [class~="border-green-200"] {
+  border-color: #d3ddbf;
+}
+
+.agribuild-theme [class~="text-slate-950"],
+.agribuild-theme [class~="text-slate-900"] {
+  color: #2e3a30;
+}
+
+.agribuild-theme [class~="text-slate-700"] {
+  color: #414d42;
+}
+
+.agribuild-theme [class~="text-slate-600"] {
+  color: #5c6659;
+}
+
+.agribuild-theme [class~="text-slate-500"] {
+  color: #73796d;
+}
+
+.agribuild-theme [class~="text-green-900"],
+.agribuild-theme [class~="text-green-800"] {
+  color: #576a43;
+}
+
+.agribuild-theme [class~="text-green-100"] {
+  color: #e7eee3;
+}
+
+.agribuild-theme [class~="text-green-200"] {
+  color: #d1dfcd;
+}
+
+.agribuild-theme [class~="text-blue-800"] {
+  color: #4c6257;
+}
+
+.agribuild-theme [class~="text-amber-900"],
+.agribuild-theme [class~="text-amber-800"] {
+  color: #6b5c3d;
+}
+
+.agribuild-theme [class~="text-red-800"] {
+  color: #714f46;
+}
+
+.agribuild-theme [class~="focus:border-green-700"]:focus {
+  border-color: #68764e;
+}
+
+.agripro-theme {
+  background-color: #eef4ed;
+  color: #304037;
+}
+
+.agripro-theme [class~="bg-white"] {
+  background-color: #fbfcfa;
+}
+
+.agripro-theme [class~="bg-slate-50"] {
+  background-color: #f2f5ef;
+}
+
+.agripro-theme [class~="bg-slate-100"] {
+  background-color: #eef4ed;
+}
+
+.agripro-theme [class~="bg-slate-200"] {
+  background-color: #e1e9df;
+}
+
+.agripro-theme [class~="bg-slate-950"] {
+  background-color: #304739;
+}
+
+.agripro-theme [class~="bg-slate-950/70"] {
+  background-color: rgb(48 71 57 / 82%);
+}
+
+.agripro-theme [class~="bg-green-50"] {
+  background-color: #edf4eb;
+}
+
+.agripro-theme [class~="bg-green-100"] {
+  background-color: #dce9d5;
+}
+
+.agripro-theme [class~="bg-green-600"] {
+  background-color: #58754f;
+}
+
+.agripro-theme [class~="bg-green-700"] {
+  background-color: #46663f;
+}
+
+.agripro-theme [class~="bg-amber-100"] {
+  background-color: #f1e9d7;
+}
+
+.agripro-theme [class~="bg-amber-50"] {
+  background-color: #f2efe5;
+}
+
+.agripro-theme [class~="bg-orange-100"] {
+  background-color: #eee7d8;
+}
+
+.agripro-theme [class~="text-orange-800"] {
+  color: #765d3b;
+}
+
+.agripro-theme [class~="bg-blue-50"] {
+  background-color: #e8efec;
+}
+
+.agripro-theme [class~="bg-amber-500/30"] {
+  background-color: rgb(175 137 72 / 28%);
+}
+
+.agripro-theme [class~="bg-amber-500/50"]:hover {
+  background-color: rgb(175 137 72 / 40%);
+}
+
+.agripro-theme [class~="bg-red-100"] {
+  background-color: #f1e3df;
+}
+
+.agripro-theme [class~="hover:bg-slate-100"]:hover {
+  background-color: #eef4ed;
+}
+
+.agripro-theme [class~="hover:bg-slate-300"]:hover {
+  background-color: #d7e2d3;
+}
+
+.agripro-theme [class~="hover:bg-slate-800"]:hover {
+  background-color: #3b5741;
+}
+
+.agripro-theme [class~="hover:bg-green-700"]:hover {
+  background-color: #46663f;
+}
+
+.agripro-theme [class~="hover:bg-green-50"]:hover {
+  background-color: #edf4eb;
+}
+
+.agripro-theme [class~="hover:border-green-400"]:hover {
+  border-color: #8eaaa0;
+}
+
+.agripro-theme [class~="border-slate-100"],
+.agripro-theme [class~="border-slate-200"],
+.agripro-theme [class~="border-slate-300"] {
+  border-color: #d8e2d4;
+}
+
+.agripro-theme [class~="text-slate-950"],
+.agripro-theme [class~="text-slate-900"] {
+  color: #304037;
+}
+
+.agripro-theme [class~="text-slate-800"],
+.agripro-theme [class~="text-slate-700"] {
+  color: #43534e;
+}
+
+.agripro-theme [class~="text-slate-600"] {
+  color: #5b6b65;
+}
+
+.agripro-theme [class~="text-slate-500"] {
+  color: #718079;
+}
+
+.agripro-theme [class~="text-slate-300"] {
+  color: #c6d4cf;
+}
+
+.agripro-theme [class~="text-slate-200"] {
+  color: #d9e3df;
+}
+
+.agripro-theme [class~="text-green-400"] {
+  color: #b7d2c7;
+}
+
+.agripro-theme [class~="text-green-900"],
+.agripro-theme [class~="text-green-800"],
+.agripro-theme [class~="text-green-700"] {
+  color: #46633e;
+}
+
+.agripro-theme [class~="text-green-100"] {
+  color: #e0ece7;
+}
+
+.agripro-theme [class~="text-amber-900"],
+.agripro-theme [class~="text-amber-800"] {
+  color: #6b5938;
+}
+
+.agripro-theme [class~="text-red-800"] {
+  color: #76504a;
+}
+
+.agripro-theme [class~="text-red-600"] {
+  color: #8a5a52;
+}
+
+.agripro-theme [class~="text-amber-700"] {
+  color: #796542;
+}
+
+.agripro-theme [class~="text-blue-800"] {
+  color: #46655f;
+}
+
+.agripro-theme input,
+.agripro-theme select,
+.agripro-theme textarea {
+  background-color: #fbfcf8;
+}
+
+.agripro-theme [class~="focus:border-green-700"]:focus {
+  border-color: #58754f;
+}
+
+#tools {
+  scroll-margin-top: 6rem;
+}
+
+#tools:not(:target) {
+  display: none;
+}
+
+.homepage-cta-primary {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #efd99b;
+  background-color: #dfc26f;
+  color: #0f2a19;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 22%);
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.homepage-cta-primary:hover {
+  background-color: #e8ce82;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 26%);
+}
+
+.homepage-cta-primary:focus-visible,
+.homepage-cta-secondary:focus-visible {
+  outline: 2px solid #e8ce82;
+  outline-offset: 3px;
+}
+
+.homepage-cta-secondary {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d5e0b0;
+  background-color: rgb(15 42 25 / 28%);
+  color: #e0eac2;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 16%);
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.homepage-cta-secondary:hover {
+  background-color: rgb(15 42 25 / 52%);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 22%);
+}
+
+.agribuild-theme [class~="bg-green-800"],
+.agripro-theme [class~="bg-green-600"] {
+  box-shadow: 0 1px 3px rgb(38 54 37 / 18%);
+}
