@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
+import { calculateSilage, defaultSilagePlan, type SilagePlan } from "../../lib/agripro/silage";
 
 type Stage = "Calf" | "Heifer" | "In-calf Heifer" | "Cow" | "In-calf Cow" | "Bull";
 type Animal = { id: string; name: string; earTag: string; category: Stage; breed: string; dob: string; weight: string; target: string; status: string; sex?: "Female" | "Male" | "Unknown"; motherId?: string; fatherId?: string; birthWeight?: string; birthNotes?: string };
@@ -21,7 +22,7 @@ type HealthRecord = { id: string; animalId: string; date: string; type: string; 
 const moduleTabs: Record<string, string[]> = {
   "Herd Management": ["Animal Register", "Life Stages", "Family Links", "Growth Projection"],
   "Milk Production": ["Record Milk", "Milk Tracker", "Profit Calculator", "History"],
-  "Feed Management": ["Inventory", "Daily Feeding", "Feed Calculator", "History"],
+  "Feed Management": ["Inventory", "Daily Feeding", "Feed Calculator", "Silage Calculator", "History"],
   "Financial Management": ["Overview", "Add Transaction", "Maintenance Cost", "History"],
   "Breeding & Calving": ["Record Events", "Breeding Calculator", "History"],
   "Animal Health": ["Records", "History"],
@@ -99,7 +100,7 @@ const supabaseUrl = cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_URL).replace(/\/(r
 const supabaseKey = cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 const friendlyAuthError = (m: string) => /invalid api key|apikey/i.test(m) ? `The app’s Supabase key was not accepted. Open the .env.local file, check that you copied the anon (public) key from the same Supabase project as the URL, save it, then stop and restart npm run dev. The app is currently using ${supabaseUrl || "no URL"} and a key of ${supabaseKey.length} characters ending in …${supabaseKey.slice(-4)}.` : /service_role|secret|forbidden use/i.test(m) ? "A secret key was used. Use the anon (public) or publishable key instead, never the service_role or secret key." : m;
 const supabase: SupabaseClient | null = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
-const FARM_KEYS = ["dairy-animals", "dairy-production", "dairy-feed-inventory", "dairy-feed-records", "dairy-financial-records", "dairy-breeding-records", "dairy-dry-periods", "dairy-health-records", "dairy-ration-plans", "dairy-milk-calc"];
+const FARM_KEYS = ["dairy-animals", "dairy-production", "dairy-feed-inventory", "dairy-feed-records", "dairy-financial-records", "dairy-breeding-records", "dairy-dry-periods", "dairy-health-records", "dairy-ration-plans", "dairy-milk-calc", "dairy-silage-plan"];
 const hasData = (v: unknown) => (Array.isArray(v) ? v.length > 0 : !!v && typeof v === "object" && Object.keys(v as object).length > 0);
 function normalizePhone(raw: string) {
   const d = raw.replace(/[\s()-]/g, "");
@@ -297,6 +298,8 @@ export default function DairyManagement() {
 
   const [showFeedForm, setShowFeedForm] = useState(false);
   const [rationPlans, setRationPlans] = useState<RationPlans>({});
+  const [silagePlan, setSilagePlan] = useState<SilagePlan | null>(null);
+  const [silageMessage, setSilageMessage] = useState("");
   const [bcalc, setBcalc] = useState({ vwp: "60", interval: "365", plannerDate: "" });
   const [reportType, setReportType] = useState("Milk Production");
   const [reportRange, setReportRange] = useState({ from: "", to: "" });
@@ -346,7 +349,7 @@ export default function DairyManagement() {
   const [healthNextDate, setHealthNextDate] = useState("");
   const [healthNotes, setHealthNotes] = useState("");
 
-  const storeSetters: Record<string, (value: any) => void> = { "dairy-animals": setAnimals, "dairy-production": setRecords, "dairy-feed-inventory": setFeedItems, "dairy-feed-records": setFeedingRecords, "dairy-financial-records": setFinancialRecords, "dairy-breeding-records": setBreedingRecords, "dairy-dry-periods": setDryPeriods, "dairy-health-records": setHealthRecords, "dairy-ration-plans": setRationPlans, "dairy-milk-calc": setMilkCalc };
+  const storeSetters: Record<string, (value: any) => void> = { "dairy-animals": setAnimals, "dairy-production": setRecords, "dairy-feed-inventory": setFeedItems, "dairy-feed-records": setFeedingRecords, "dairy-financial-records": setFinancialRecords, "dairy-breeding-records": setBreedingRecords, "dairy-dry-periods": setDryPeriods, "dairy-health-records": setHealthRecords, "dairy-ration-plans": setRationPlans, "dairy-milk-calc": setMilkCalc, "dairy-silage-plan": setSilagePlan };
   function applyStored(key: string, parsed: any) {
     const setter = storeSetters[key];
     if (!setter) return;
@@ -355,7 +358,7 @@ export default function DairyManagement() {
         else if (key === "dairy-feed-inventory") setter(parsed.map((f: any) => ({ ...f, purchaseUnit: f.purchaseUnit || f.unit || "unit", feedingUnit: f.feedingUnit || f.unit || "unit", conversionToStock: f.conversionToStock === undefined ? 1 : f.conversionToStock })));
         else setter(parsed);
   }
-  const currentFarmValues = (): Record<string, unknown> => ({ "dairy-animals": animals, "dairy-production": records, "dairy-feed-inventory": feedItems, "dairy-feed-records": feedingRecords, "dairy-financial-records": financialRecords, "dairy-breeding-records": breedingRecords, "dairy-dry-periods": dryPeriods, "dairy-health-records": healthRecords, "dairy-ration-plans": rationPlans, "dairy-milk-calc": milkCalc });
+  const currentFarmValues = (): Record<string, unknown> => ({ "dairy-animals": animals, "dairy-production": records, "dairy-feed-inventory": feedItems, "dairy-feed-records": feedingRecords, "dairy-financial-records": financialRecords, "dairy-breeding-records": breedingRecords, "dairy-dry-periods": dryPeriods, "dairy-health-records": healthRecords, "dairy-ration-plans": rationPlans, "dairy-milk-calc": milkCalc, "dairy-silage-plan": silagePlan });
 
   useEffect(() => {
     const d = new Date();
@@ -381,9 +384,9 @@ export default function DairyManagement() {
 
   useEffect(() => {
     if (!loaded) return;
-    const values: [string, unknown][] = [["dairy-animals", animals], ["dairy-production", records], ["dairy-feed-inventory", feedItems], ["dairy-feed-records", feedingRecords], ["dairy-financial-records", financialRecords], ["dairy-breeding-records", breedingRecords], ["dairy-dry-periods", dryPeriods], ["dairy-health-records", healthRecords], ["dairy-ration-plans", rationPlans], ["dairy-milk-calc", milkCalc]];
+    const values: [string, unknown][] = [["dairy-animals", animals], ["dairy-production", records], ["dairy-feed-inventory", feedItems], ["dairy-feed-records", feedingRecords], ["dairy-financial-records", financialRecords], ["dairy-breeding-records", breedingRecords], ["dairy-dry-periods", dryPeriods], ["dairy-health-records", healthRecords], ["dairy-ration-plans", rationPlans], ["dairy-milk-calc", milkCalc], ["dairy-silage-plan", silagePlan]];
     values.forEach(([key, value]) => localStorage.setItem(key, JSON.stringify(value)));
-  }, [loaded, animals, records, feedItems, feedingRecords, financialRecords, breedingRecords, dryPeriods, healthRecords, rationPlans, milkCalc]);
+  }, [loaded, animals, records, feedItems, feedingRecords, financialRecords, breedingRecords, dryPeriods, healthRecords, rationPlans, milkCalc, silagePlan]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -452,7 +455,7 @@ export default function DairyManagement() {
     }, 1200);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cloudReady, userId, syncTick, animals, records, feedItems, feedingRecords, financialRecords, breedingRecords, dryPeriods, healthRecords, rationPlans, milkCalc]);
+  }, [cloudReady, userId, syncTick, animals, records, feedItems, feedingRecords, financialRecords, breedingRecords, dryPeriods, healthRecords, rationPlans, milkCalc, silagePlan]);
 
   async function signOutAndClear() {
     if (!supabase) return;
@@ -712,6 +715,34 @@ export default function DairyManagement() {
   function selectCow(id: string) { setCowId(id); const old = records.find(r => r.cowId === id && r.date === productionDate); const count = old?.frequency || 2; setFrequency(count); setSessionValues(old ? old.sessions.map(s => String(s.litres)) : Array(count).fill("")); setSessionTimes(old ? old.sessions.map((s, i) => s.time || defaultSessionTimes[i] || "") : defaultSessionTimes.slice(0, count)); }
   function saveProduction(e: FormEvent<HTMLFormElement>) { e.preventDefault(); const cow = animals.find(a => a.id === cowId); if (!cow || isCowDryOnDate(cowId, productionDate)) { alert("Choose a cow that is not in a dry period on this date."); return; } if (sessionValues.length !== frequency || sessionValues.some(v => v.trim() === "" || !Number.isFinite(Number(v)) || Number(v) < 0)) { alert("Enter a valid non-negative quantity for every milking session."); return; } const sessions = sessionLabels.slice(0, frequency).map((label, i) => ({ label, time: sessionTimes[i] || defaultSessionTimes[i] || "", litres: Number(sessionValues[i]) })); const old = records.find(r => r.cowId === cowId && r.date === productionDate); setRecords(p => [...p.filter(r => !(r.cowId === cowId && r.date === productionDate)), { id: old?.id || `${cowId}-${productionDate}`, cowId, date: productionDate, frequency, sessions, target: Number(cow.target) || 0 }]); setCowId(""); setSessionValues(Array(frequency).fill("")); setSessionTimes(defaultSessionTimes.slice(0, frequency)); alert("Milk production saved."); }
 
+  const activeSilagePlan = silagePlan ?? defaultSilagePlan;
+  const silageEstimate = calculateSilage(activeSilagePlan);
+  function updateSilageField(key: keyof SilagePlan, value: string) {
+    setSilagePlan(previous => ({ ...defaultSilagePlan, ...previous, [key]: value }));
+    setSilageMessage("");
+  }
+  function addSilageBatchToInventory() {
+    const stock = silageEstimate.usableKg;
+    const costPerUnit = silageEstimate.costPerUsableKg;
+    if (!silageEstimate.canAddToInventory || stock === null || costPerUnit === null) return;
+    const dateSuffix = today || "new batch";
+    if (!confirm(`Add ${stock.toFixed(2)} kg of ${activeSilagePlan.feedName.trim()} (${dateSuffix}) to Feed Inventory at ${money(costPerUnit)} per kg?`)) return;
+    const unit = "Kilogram (kg)";
+    setFeedItems(previous => [...previous, {
+      id: idFor("FEED"),
+      name: `${activeSilagePlan.feedName.trim()} - ${dateSuffix}`,
+      unit,
+      purchaseUnit: unit,
+      feedingUnit: unit,
+      stock,
+      minStock: Number(activeSilagePlan.minimumStockKg) || 0,
+      costPerUnit,
+      conversionToStock: 1,
+    }]);
+    setActive("Feed Management");
+    setSubTab(previous => ({ ...previous, "Feed Management": "Feed Calculator" }));
+    setSilageMessage("Batch added to Feed Inventory and is ready to use in Feed Calculator.");
+  }
   const sameUnit = newFeed.purchaseUnit.trim() !== "" && newFeed.purchaseUnit.trim().toLowerCase() === newFeed.feedingUnit.trim().toLowerCase();
   function addFeed(e: FormEvent<HTMLFormElement>) { e.preventDefault(); const stock = Number(newFeed.stock), min = Number(newFeed.minStock), cost = Number(newFeed.costPerUnit), conversion = newFeed.purchaseUnit.trim().toLowerCase() === newFeed.feedingUnit.trim().toLowerCase() ? 1 : Number(newFeed.conversionToStock); if (!newFeed.name.trim() || !newFeed.purchaseUnit.trim() || !newFeed.feedingUnit.trim() || !Number.isFinite(stock) || !Number.isFinite(min) || !Number.isFinite(cost) || stock < 0 || min < 0 || cost < 0 || !Number.isFinite(conversion) || conversion <= 0) { alert("Enter valid feed details and a conversion greater than zero."); return; } setFeedItems(p => [...p, { id: idFor("FEED"), name: newFeed.name.trim(), unit: newFeed.purchaseUnit, purchaseUnit: newFeed.purchaseUnit, feedingUnit: newFeed.feedingUnit, stock, minStock: min, costPerUnit: cost, conversionToStock: conversion }]); setNewFeed({ name: "", purchaseUnit: "Bag", feedingUnit: "Kilogram (kg)", stock: "", minStock: "", costPerUnit: "", conversionToStock: "" }); setShowFeedForm(false); }
   const selectedFeed = feedItems.find(f => f.id === selectedFeedId);
@@ -1046,7 +1077,7 @@ export default function DairyManagement() {
   const moduleNav = (variant: "sidebar" | "mobile") => {
     const sidebar = variant === "sidebar";
     return (
-      <nav aria-label="Dairy farm modules" className={sidebar ? "mt-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto" : "no-scrollbar flex gap-1.5 overflow-x-auto px-3 py-2 min-[420px]:hidden"}>
+      <nav aria-label="Dairy farm modules" className={sidebar ? "mt-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto" : "no-scrollbar flex gap-1.5 overflow-x-auto px-3 py-2 sm:hidden"}>
         {modules.map(m => {
           const isActive = active === m;
           const tone = isActive
@@ -1102,7 +1133,7 @@ export default function DairyManagement() {
   return (
     <main className="agripro-theme min-h-screen bg-slate-100 text-slate-900">
       <div className="mx-auto flex min-h-screen w-full max-w-[1600px]">
-        <aside className="sticky top-0 hidden h-screen w-28 shrink-0 flex-col border-r border-slate-200 bg-white px-1.5 py-3 min-[420px]:flex sm:w-36 sm:px-2.5 md:w-44">
+        <aside className="sticky top-0 hidden h-screen w-28 shrink-0 flex-col border-r border-slate-200 bg-white px-1.5 py-3 sm:flex sm:w-36 sm:px-2.5 md:w-44">
           <div className="flex items-center gap-2 border-b border-slate-200 px-1 pb-3 sm:gap-3 sm:px-2 sm:pb-4">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-green-700 text-xs font-bold text-white sm:h-10 sm:w-10 sm:rounded-xl sm:text-sm">AP</span>
             <div>
@@ -1378,6 +1409,33 @@ export default function DairyManagement() {
   <div className="mt-5 flex flex-wrap gap-3"><button type="button" className={primary} disabled={!rationRows.length} onClick={applyRationToday}>Record today&apos;s feeding from this plan</button><button type="button" className={secondary} onClick={() => { if (confirm("Reset to the automatic quantities from your feeding records?")) setRationPlans({}); }}>Reset to automatic</button></div>
   <p className="mt-3 text-xs text-slate-500">Quantities marked auto come from your last 7 days of feeding records; anything you type overrides them until you reset, and is saved on this device. Recording today&apos;s feeding adds normal feeding records, deducts stock and updates feed costs, finances and Farmer&apos;s Desk. It will not add the same group and feed twice in one day. These quantities are your own estimates, not a nutrition recommendation. Ask a livestock extension officer or animal nutritionist to check your rations.</p>
 </>}
+</Drop><Drop hide={tabHidden("Feed Management", "Silage Calculator")} title="Silage and Stock Calculator" className="xl:col-span-2" defaultOpen>
+  <p className="mb-4 text-sm text-slate-600">Estimate usable silage after storage and feed-out losses, include the costs of making it, and see how long the batch may last. Adding the batch to inventory makes its stock and cost available in Feed Calculator.</p>
+  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    {inputLabel("Silage batch name", <input className={field} value={activeSilagePlan.feedName} onChange={e => updateSilageField("feedName", e.target.value)} />)}
+    {inputLabel("Fresh forage harvested (kg)", <input type="number" min="0.01" step="any" className={field} value={activeSilagePlan.harvestedKg} onChange={e => updateSilageField("harvestedKg", e.target.value)} />)}
+    {inputLabel("Expected storage and feed-out loss (%)", <input type="number" min="0" max="100" step="any" className={field} value={activeSilagePlan.expectedLossPercent} onChange={e => updateSilageField("expectedLossPercent", e.target.value)} />)}
+    {inputLabel("Growing costs (land, seed, fertilizer) (KSh)", <input type="number" min="0" step="any" className={field} value={activeSilagePlan.growingCost} onChange={e => updateSilageField("growingCost", e.target.value)} />)}
+    {inputLabel("Harvesting and chopping (KSh)", <input type="number" min="0" step="any" className={field} value={activeSilagePlan.harvestChopCost} onChange={e => updateSilageField("harvestChopCost", e.target.value)} />)}
+    {inputLabel("Transport (KSh)", <input type="number" min="0" step="any" className={field} value={activeSilagePlan.transportCost} onChange={e => updateSilageField("transportCost", e.target.value)} />)}
+    {inputLabel("Silo and covering materials (KSh)", <input type="number" min="0" step="any" className={field} value={activeSilagePlan.storageCost} onChange={e => updateSilageField("storageCost", e.target.value)} />)}
+    {inputLabel("Labour and other costs (KSh)", <input type="number" min="0" step="any" className={field} value={activeSilagePlan.otherCost} onChange={e => updateSilageField("otherCost", e.target.value)} />)}
+    {inputLabel("Expected whole-herd feed-out per day (kg, optional)", <input type="number" min="0" step="any" className={field} value={activeSilagePlan.dailyFeedOutKg} onChange={e => updateSilageField("dailyFeedOutKg", e.target.value)} />)}
+    {inputLabel("Low-stock alert level (kg, optional)", <input type="number" min="0" step="any" className={field} value={activeSilagePlan.minimumStockKg} onChange={e => updateSilageField("minimumStockKg", e.target.value)} />)}
+  </div>
+  <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="rounded-lg bg-slate-50 p-4"><p className="text-sm text-slate-500">Estimated usable silage</p><strong className="text-xl">{silageEstimate.usableKg === null ? "—" : `${silageEstimate.usableKg.toLocaleString("en-KE", { maximumFractionDigits: 2 })} kg`}</strong></div>
+    <div className="rounded-lg bg-slate-50 p-4"><p className="text-sm text-slate-500">Total batch cost</p><strong className="text-xl">{silageEstimate.totalCost === null ? "Check costs" : money(silageEstimate.totalCost)}</strong></div>
+    <div className="rounded-lg bg-slate-50 p-4"><p className="text-sm text-slate-500">Cost per usable kg</p><strong className="text-xl">{silageEstimate.costPerUsableKg === null ? "—" : money(silageEstimate.costPerUsableKg)}</strong></div>
+    <div className="rounded-lg bg-slate-50 p-4"><p className="text-sm text-slate-500">Stock coverage</p><strong className="text-xl">{silageEstimate.stockDays === null ? "Enter daily feed-out" : `${silageEstimate.stockDays.toLocaleString("en-KE", { maximumFractionDigits: 1 })} days`}</strong></div>
+  </div>
+  {silageEstimate.issues.length > 0 && <ul className="mt-4 space-y-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{silageEstimate.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
+  {silageMessage && <p role="status" className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-900">{silageMessage}</p>}
+  <div className="mt-4 flex flex-wrap gap-3">
+    <button type="button" className={primary} disabled={!silageEstimate.canAddToInventory} onClick={addSilageBatchToInventory}>Add batch to Feed Inventory and Calculator</button>
+    <button type="button" className={secondary} onClick={() => { setSilagePlan(null); setSilageMessage(""); }}>Clear calculator</button>
+  </div>
+  <p className="mt-4 text-xs text-slate-500">Loss and cost figures are estimates from your own records; actual usable stock depends on crop, moisture, packing and storage. This calculator does not assess silage quality or formulate a balanced ration. Do not feed visibly moldy or spoiled silage; seek advice from a local livestock extension officer.</p>
 </Drop><Drop hide={tabHidden("Feed Management", "History")} title={"Feeding History"}><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50"><tr>{["Date", "Feed", "Animals", "Quantity/animal", "Total", "Cost"].map(h => <th key={h} className="p-3">{h}</th>)}</tr></thead><tbody>{feedingRecords.map(r => <tr key={r.id} className="border-t"><td className="p-3">{formatDate(r.date)}</td><td className="p-3">{feedName(r.feedId)}</td><td className="p-3">{r.animalIds.map(id => animalName(id)).join(", ")}</td><td className="p-3">{r.quantityPerAnimal} {r.feedingUnit}</td><td className="p-3">{r.totalQuantity} {r.feedingUnit}</td><td className="p-3">{money(r.cost)}</td></tr>)}{!feedingRecords.length && <tr><td colSpan={6} className="p-8 text-center text-slate-500">No feeding records yet.</td></tr>}</tbody></table></div></Drop></div></>}
 
     
